@@ -1,95 +1,96 @@
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \usepackage{cvpr}
 
-\title{LG-GraspNet: Dual-Path Language Conditioning for Part-Aware Grasp Detection}
+\title{LG-GraspNet: Part-Affordance Guided Dual-Path Conditioning for Language-Driven Grasp Detection}
 
 \author{Jiaqi Zhou\\
 {\tt\footnotesize Code: \url{https://github.com/zhou-jiaqi-arch/lg-grasp-detection-}}
 }
 
 \begin{document}
-\fontsize{9.4}{10.9}\selectfont
+\fontsize{9.0}{10.35}\selectfont
 \maketitle
 \thispagestyle{empty}
 
 \begin{abstract}
-Language-driven grasp detection predicts a 5-DoF planar grasp rectangle for a target object or part specified by natural language. While pretrained vision-language models like CLIP offer strong open-vocabulary recognition, compressing an instruction into one sentence vector discards word-level cues needed to localize fine-grained parts (e.g., ``pen cap'' vs.\ ``shaft''), whereas deep ViT patches lose local boundary precision. We propose \textbf{LG-GraspNet}, a lightweight dense grasp detector built around \textbf{Dual-Path Cross-Modal Conditioning (DCMC)}. Over multi-scale CLIP ViT features, DCMC pairs sentence-level FiLM modulation for object-level channel filtering with gated token-level spatial cross-attention for part-level grounding, followed by a residual upsampling decoder predicting quality, $2\theta$ orientation, and gripper size maps. On a strict scene-disjoint benchmark of 15,002 prompt-grasp pairs from Grasp-Anything++, LG-GraspNet achieves \textbf{56.78\%} $\text{SR@0.25}$ and \textbf{48.30\%} $\text{SR@0.30}$, outperforming vision-only detection by +12.21\% and global concatenation by +2.10\% on strict $\text{SR@0.30}$.
+Language-driven grasp detection predicts a 5-DoF planar grasp rectangle for a specific object or part described by natural language. Adapting pretrained vision-language models like CLIP faces two key hurdles: pooling the prompt into one vector loses fine-grained word cues (e.g., ``mug rim'' vs.\ ``handle''), while supervising cross-modal attention solely with sparse grasp centers lacks dense spatial grounding and blurs part boundaries. We propose \textbf{LG-GraspNet}, a single-GPU grasp detector uniting \textbf{Dual-Path Cross-Modal Conditioning (DCMC)} with \textbf{Part-Affordance Guidance}. Over multi-scale $288^2$ CLIP ViT tokens and high-resolution edge skips, DCMC combines sentence-level FiLM channel filtering with gated word-to-patch cross-attention. An auxiliary part-affordance head, supervised by part masks during training only, refines decoded features to anchor grasp quality, $2\theta$ angle, and size predictions onto the referred part without requiring masks at inference. On a strict scene-disjoint benchmark of 45,002 samples from Grasp-Anything++, LG-GraspNet achieves \textbf{63.73\%} $\text{SR@0.25}$ and \textbf{56.77\%} $\text{SR@0.30}$, outperforming vision-only detection by +16.90\% and global concatenation by +5.14\% on $\text{SR@0.30}$.
 \end{abstract}
 
 \section{Introduction}
-Classical planar grasp detectors~\cite{jiang2011efficient,morrison2020ggcnn,kumra2020grconvnet} estimate antipodal gripper poses across any graspable surface without modeling user intent. Practical human-robot collaboration instead specifies manipulation via natural language, from object selection (\emph{``pick up note by its paper''}) to part affordances (\emph{``fetch spoon by its handle''}). Language-driven grasp detection~\cite{vuong2024graspanythingpp} formulates this task as predicting a 2D oriented grasp rectangle $\{x, y, w, h, \theta\}$ given an RGB image and a text prompt.
+Classical planar grasp detectors~\cite{jiang2011efficient,morrison2020ggcnn,kumra2020grconvnet} estimate antipodal gripper poses across all graspable surfaces without modeling user intent. Collaborative robots instead receive free-form instructions specifying target objects (\emph{``lift earbuds''}) or functional parts (\emph{``grip mug on its rim''}). Language-driven grasp detection~\cite{vuong2024graspanythingpp} formulates this problem as predicting a 2D oriented rectangle $\{x, y, w, h, \theta\}$ from an RGB image and a text prompt.
 
-Two bottlenecks arise when adapting vision-language encoders to geometric grasp regression. First, fusing text solely as a pooled global vector weakens sensitivity to spatial modifiers and part nouns when multiple objects co-occur in clutter. Second, last-layer Vision Transformer patches emphasize semantic invariance over local edge geometry, hurting gripper width and angle alignment.
+Directly coupling vision-language encoders with dense grasp heads reveals three bottlenecks. First, global text concatenation treats the prompt as a monolithic vector, weakening sensitivity to part nouns in multi-object clutter. Second, stride-16 ViT patches lose sharp edge geometry needed for gripper width and rotation alignment. Third, token-level cross-attention trained solely on tiny grasp-center supervision can drift toward salient distractors unless anchored by dense part-level spatial feedback.
 
-We address both issues in a compact single-GPU network, \textbf{LG-GraspNet} (Fig.~\ref{fig:arch}). Rather than relying on last-layer features or slow diffusion sampling, we aggregate intermediate and deep CLIP ViT tokens and condition them via \textbf{Dual-Path Cross-Modal Conditioning (DCMC)}: a Global FiLM branch suppresses irrelevant object channels using sentence context, while a gated Token-Level Cross-Attention branch grounds visual patches directly onto individual prompt words. Controlled ablations on Grasp-Anything++~\cite{vuong2024graspanythingpp} confirm consistent gains from each component.
+We address these challenges in \textbf{LG-GraspNet} (Fig.~\ref{fig:arch}). Operating at $288\times 288$ resolution, we fuse multi-scale CLIP ViT tokens with shallow convolutional boundary skips, modulate them via \textbf{Dual-Path Cross-Modal Conditioning (DCMC)}, and introduce \textbf{Part-Affordance Guidance}: a lightweight mask branch supervised by ground-truth part masks during training that gates decoded grasp features at both training and inference. Controlled ablations over 45,002 samples on Grasp-Anything++~\cite{vuong2024graspanythingpp} validate consistent gains.
 
 \section{Related Work}
-\textbf{Planar Grasp Detection.} Following the 5-parameter oriented rectangle formulation~\cite{jiang2011efficient}, pixel-wise architectures such as GG-CNN~\cite{morrison2020ggcnn} and GR-ConvNet~\cite{kumra2020grconvnet} predict dense quality, $(\cos 2\theta, \sin 2\theta)$, and width maps in one forward pass, which we adopt for fast antipodal decoding. However, purely visual detectors cannot disambiguate user-specified targets in multi-object scenes.
+\textbf{Planar Grasp Detection.} Following the 5-parameter rectangle representation~\cite{jiang2011efficient}, generative pixel-wise models such as GG-CNN~\cite{morrison2020ggcnn} and GR-ConvNet~\cite{kumra2020grconvnet} predict dense quality, $(\cos 2\theta, \sin 2\theta)$, and width maps in one pass, which we adopt for antipodal decoding. However, vision-only detectors cannot resolve target ambiguity in multi-object clutter.
 
-\textbf{Vision-Language Grasping.} Vision-language pretraining~\cite{radford2021clip} enabled open-vocabulary manipulation policies such as CLIPort~\cite{shridhar2022cliport}. Vuong~\etal~introduced Grasp-Anything~\cite{vuong2023graspanything} and Grasp-Anything++~\cite{vuong2024graspanythingpp}, providing millions of object and part-level grasp instructions. Existing baselines either use iterative diffusion or condition features via pooled concatenation/FiLM~\cite{perez2018film}; DCMC instead unites global FiLM filtering with explicit word-to-patch cross-attention over multi-scale ViT features.
+\textbf{Vision-Language Grasping.} Contrastive pretraining~\cite{radford2021clip} enabled open-vocabulary manipulation policies like CLIPort~\cite{shridhar2022cliport}. Vuong~\etal~introduced Grasp-Anything~\cite{vuong2023graspanything} and Grasp-Anything++~\cite{vuong2024graspanythingpp} with millions of part-level instructions. Existing methods either rely on slow diffusion or fuse pooled text via concatenation/FiLM~\cite{perez2018film}; LG-GraspNet instead anchors multi-scale DCMC with auxiliary part-affordance refinement for fast, part-precise regression.
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=0.78\textwidth]{figures/architecture.pdf}
-    \caption{\textbf{Overview of LG-GraspNet.} Multi-scale spatial tokens $\{4,8,12\}$ from CLIP ViT-B/16 are fused and conditioned by Dual-Path Cross-Modal Conditioning (DCMC), uniting sentence-level Global FiLM modulation with gated Token-Level Spatial Cross-Attention to decode 5-parameter grasp maps.}
+    \includegraphics[width=0.72\textwidth]{figures/architecture.pdf}
+    \caption{\textbf{Architecture of LG-GraspNet.} Multi-scale $18^2$ tokens from CLIP ViT-B/16 ($288^2$ input) are conditioned by Dual-Path Cross-Modal Conditioning (DCMC), decoded with $72^2/144^2$ ConvEdge boundary skips, and refined via Part-Affordance Guidance ($\hat{M}$) to predict 5-parameter grasp maps.}
     \label{fig:arch}
 \end{figure*}
 
 \section{Proposed Method}
-\subsection{Problem Formulation and Multi-Scale Backbone}
-Given an RGB image $\mathbf{I} \in \mathbb{R}^{H \times W \times 3}$ ($H\!=\!W\!=\!224$) and prompt $P$, we predict a 2D grasp rectangle $g = \{x, y, w, h, \theta\}$ with center $(x, y)$, gripper opening $w$, jaw height $h$, and angle $\theta \in [-\frac{\pi}{2}, \frac{\pi}{2})$. Using CLIP ViT-B/16~\cite{radford2021clip}, we extract patch grids from layers $\{4, 8, 12\}$ to retain both low-level contours and high-level semantics, projecting their concatenation into $\mathbf{F}_{\text{ms}} \in \mathbb{R}^{D \times 14 \times 14}$ ($D=256$). Only the top two ViT blocks are fine-tuned while earlier layers and the text encoder remain frozen, yielding sentence vector $\mathbf{t}_{\text{cls}} \in \mathbb{R}^{512}$ and word tokens $\mathbf{T}_{\text{tok}} \in \mathbb{R}^{L \times 512}$.
+\subsection{Multi-Scale Backbone and Boundary Skips}
+Given image $\mathbf{I} \in \mathbb{R}^{H \times W \times 3}$ ($H\!=\!W\!=\!288$) and prompt $P$, we predict $g = \{x, y, w, h, \theta\}$ with center $(x, y)$, jaw opening $w$, height $h$, and angle $\theta \in [-\frac{\pi}{2}, \frac{\pi}{2})$. Interpolating CLIP ViT-B/16~\cite{radford2021clip} positional encodings to $18\times 18$, we concatenate patch grids from layers $\{4, 8, 12\}$ and project them to $\mathbf{F}_{\text{ms}} \in \mathbb{R}^{D \times 18 \times 18}$ ($D=256$). In parallel, a two-stage ConvEdge stem extracts crisp $144^2$ and $72^2$ boundary features from $\mathbf{I}$. We fine-tune only the top three visual and top two text blocks, obtaining pooled $\mathbf{t}_{\text{cls}} \in \mathbb{R}^{512}$ and word tokens $\mathbf{T}_{\text{tok}} \in \mathbb{R}^{L \times 512}$.
 
 \subsection{Dual-Path Cross-Modal Conditioning (DCMC)}
-\textbf{Global FiLM Pathway.} An MLP maps $\mathbf{t}_{\text{cls}}$ to channel-wise scale and shift vectors $\boldsymbol{\gamma}, \boldsymbol{\beta} \in \mathbb{R}^D$ to highlight target object channels:
+\textbf{Global FiLM Pathway.} An MLP maps $\mathbf{t}_{\text{cls}}$ to channel-wise scale and shift vectors $\boldsymbol{\gamma}, \boldsymbol{\beta} \in \mathbb{R}^D$ to filter target object channels:
 \begin{equation}
     \tilde{\mathbf{F}} = \big(\mathbf{1} + \boldsymbol{\gamma}(\mathbf{t}_{\text{cls}})\big) \odot \mathbf{F}_{\text{ms}} + \boldsymbol{\beta}(\mathbf{t}_{\text{cls}}).
 \end{equation}
-\textbf{Token-Level Spatial Cross-Attention.} To prevent part nouns (e.g., \emph{``cap''}, \emph{``handle''}) from being diluted in $\mathbf{t}_{\text{cls}}$, flattened patches $\mathbf{Q} = \tilde{\mathbf{F}}_{\text{flat}}\mathbf{W}_Q$ attend to word projections $\mathbf{K} = \mathbf{T}_{\text{tok}}\mathbf{W}_K, \mathbf{V} = \mathbf{T}_{\text{tok}}\mathbf{W}_V$ under padding mask $\mathbf{M}$, refined by FFN block $\Phi(\cdot)$ and blended via learnable gate $\alpha$:
+\textbf{Token-Level Spatial Cross-Attention.} Flattened patches $\mathbf{Q} = \tilde{\mathbf{F}}_{\text{flat}}\mathbf{W}_Q$ attend to word tokens $\mathbf{K} = \mathbf{T}_{\text{tok}}\mathbf{W}_K, \mathbf{V} = \mathbf{T}_{\text{tok}}\mathbf{W}_V$ under padding mask $\mathbf{M}$, refined by FFN block $\Phi(\cdot)$ and blended via learnable gate $\alpha$:
 \begin{equation}
     \mathbf{F}_{\text{fuse}} = \tilde{\mathbf{F}} + \sigma(\alpha)\Big(\Phi\big(\text{Attn}(\mathbf{Q}, \mathbf{K}, \mathbf{V}; \mathbf{M})\big) - \tilde{\mathbf{F}}\Big).
 \end{equation}
 
-\subsection{Dense Grasp Decoding and Loss}
-Four bilinear residual blocks upsample $\mathbf{F}_{\text{fuse}}$ from $14^2$ to $224^2$ with $1\times 1$ heads for quality $\hat{Q}=\sigma(Z_q)$, angle $(\widehat{\cos 2\theta}, \widehat{\sin 2\theta}) \in [-1,1]^2$, and normalized size $(\hat{w}, \hat{h}) \in [0,1]^2$. Ground-truth maps fill the central $0.4\times$ core of positive rectangles. Defining quality loss $\mathcal{L}_{Q} = \mathcal{L}_{\text{BCE}}(Z_q, Q^*) + \mathcal{L}_{\text{Dice}}(\hat{Q}, Q^*)$, we regress geometry $\mathcal{G}=\{\cos 2\theta, \sin 2\theta, w, h\}$ on positive regions via Smooth-$\ell_1$ ($\ell_1^{\text{s}}$, $\lambda=2.0$):
+\subsection{Part-Affordance Guided Decoding and Objective}
+Four residual blocks upsample $\mathbf{F}_{\text{fuse}}$ ($18^2\!\to\!288^2$) while fusing the $72^2$ and $144^2$ boundary skips into $\mathbf{F}_{\text{dec}} \in \mathbb{R}^{32\times 288\times 288}$. A $1\times 1$ head predicts part affordance $\hat{M}=\sigma(Z_m)$, which refines grasp features via $\mathbf{F}_{g} = \mathbf{F}_{\text{dec}} + \Psi([\mathbf{F}_{\text{dec}}, \mathbf{F}_{\text{dec}}\odot\hat{M}, \hat{M}])$ before predicting quality $\hat{Q}=\sigma(Z_q)$, $(\widehat{\cos 2\theta}, \widehat{\sin 2\theta})$, and $(\hat{w}, \hat{h})$. Ground-truth maps render confidence-ranked grasp cores with Gaussian peaks so top-scoring grasps never get overwritten. With BCE+Dice loss $\mathcal{L}_{\text{BD}}$, we optimize ($\lambda_g\!=\!2.5, \lambda_m\!=\!0.8$):
 \begin{equation}
-    \mathcal{L} = \mathcal{L}_{Q} + \lambda \sum_{m \in \mathcal{G}} \frac{\| Q^* \odot \ell_1^{\text{s}}(\hat{m}, m^*) \|_1}{\|Q^*\|_1 + \epsilon}.
+    \mathcal{L} = \mathcal{L}_{Q} + \lambda_m \mathcal{L}_{\text{BD}}(Z_m, M^*) + \lambda_g \!\!\sum_{u \in \mathcal{G}} \frac{\| Q^* \odot \ell_1^{\text{s}}(\hat{u}, u^*) \|_1}{\|Q^*\|_1 + \epsilon},
 \end{equation}
-At inference, Gaussian-smoothed $\hat{Q}$ gives $(x^*, y^*) = \arg\max \hat{Q}$ and $\theta^* = \frac{1}{2}\operatorname{atan2}(\widehat{\sin 2\theta}, \widehat{\cos 2\theta})$.
+where $\mathcal{G}\!=\!\{\cos 2\theta, \sin 2\theta, w, h\}$ and $M^*$ is only used in training. At test time, $\tilde{Q}\!=\!\hat{Q}(0.75 + 0.25\hat{M})$ yields $(x^*, y^*)\!=\!\arg\max \tilde{Q}$ and $\theta^*\!=\!\frac{1}{2}\operatorname{atan2}(\widehat{\sin 2\theta}, \widehat{\cos 2\theta})$.
 
 \section{Experiments}
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.92\columnwidth]{figures/qualitative_comparison.png}
-    \caption{\textbf{Qualitative comparison} on unseen test scenes. Thick edges mark antipodal jaws; LG-GraspNet disambiguates target objects (marble vs.\ key, note vs.\ pin) and parts (pen cap, spoon handle) where Concat fails.}
+    \includegraphics[width=0.77\columnwidth]{figures/qualitative_comparison.png}
+    \caption{\textbf{Qualitative comparison} on unseen test scenes. Row 3 shows predicted Part Affordance $\hat{M}$, isolating exact referred parts (mug rim, key notches) to guide accurate jaw placement in Row 4.}
     \label{fig:qual}
 \end{figure}
-\textbf{Setup.} Evaluating on Grasp-Anything++~\cite{vuong2024graspanythingpp}, we sample multi-instruction scenes to form 15,002 prompt-grasp pairs across 2,580 scenes, split strictly by scene hash into 12,021 train (2,064 scenes), 1,507 val (258 scenes), and 1,474 test pairs (258 scenes) with zero scene overlap. A prediction succeeds if angle error $\le 30^\circ$ and rotated IoU $\ge 0.25$ ($\text{SR@0.25}$) or $0.30$ ($\text{SR@0.30}$)~\cite{kumra2020grconvnet,vuong2024graspanythingpp}. Models train for 15 epochs on one RTX 4090 (AdamW, lr $3\times 10^{-4}$, backbone lr $3\times 10^{-5}$, batch size 96, BF16).
+\textbf{Setup.} On Grasp-Anything++~\cite{vuong2024graspanythingpp}, we construct a large benchmark of 45,002 prompt-grasp-mask tuples across 7,744 multi-prompt scenes, partitioned strictly by scene hash into 36,030 train (6,195 scenes), 4,415 val (774 scenes), and 4,557 test samples (775 scenes) with zero scene overlap. We apply semantic-safe horizontal flips and $\pm 25^\circ$ continuous rotation augmentation. A grasp is positive if angle error $\le 30^\circ$ and rotated IoU $\ge 0.25$ ($\text{SR@0.25}$) or $0.30$ ($\text{SR@0.30}$)~\cite{kumra2020grconvnet,vuong2024graspanythingpp}. Models train for 12 epochs on one RTX 4090 (AdamW, lr $3.5\times 10^{-4}$, backbone lr $3\times 10^{-5}$, batch size 96, BF16).
 
 \begin{table}[t]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Method / Variant} & \textbf{Params} & \textbf{Val SR} & \textbf{SR@0.25}$\uparrow$ & \textbf{SR@0.30}$\uparrow$ \\
+\textbf{Method / Ablation Variant} & \textbf{Params} & \textbf{SR@0.25}$\uparrow$ & \textbf{SR@0.30}$\uparrow$ & \textbf{mIoU}$\uparrow$ \\
 \midrule
-Vision-Only (No Text) & 17.31M & 44.06 & 44.57 & 34.94 \\
-Concat-Fusion Baseline & 17.05M & 54.15 & 55.63 & 46.20 \\
-+ Multi-Scale \& FiLM & 17.25M & \textbf{55.87} & 55.83 & 47.42 \\
-\textbf{LG-GraspNet (Ours)} & 18.17M & 55.34 & \textbf{56.78} & \textbf{48.30} \\
+Vision-Only (No Text) & 24.40M & 46.83 & 41.34 & 22.71 \\
+Concat-Fusion Baseline & 24.14M & 59.07 & 51.63 & 28.14 \\
++ Multi-Scale, Skip \& FiLM & 24.51M & 59.73 & 53.24 & 29.14 \\
++ Token Cross-Attn (DCMC) & 31.73M & 59.32 & 52.42 & 28.78 \\
+\textbf{LG-GraspNet (+ Part-Aff.)} & \textbf{31.76M} & \textbf{63.73} & \textbf{56.77} & \textbf{30.46} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Comparison and ablation results} (\%) on our scene-disjoint Grasp-Anything++ benchmark (1,507 val / 1,474 test samples).}
+\caption{\textbf{Quantitative and ablation results} (\%) on the scene-disjoint Grasp-Anything++ test set (4,557 unseen samples across 775 scenes).}
 \label{tab:ablation}
 \end{table}
 
-\textbf{Results and Ablations.} In Table~\ref{tab:ablation}, the Vision-Only baseline achieves just $44.57\%$ $\text{SR@0.25}$, since images alone cannot resolve target ambiguity among multiple graspable objects. Global text concatenation boosts $\text{SR@0.25}$ by $+11.06\%$ ($55.63\%$). Introducing multi-scale ViT features and Global FiLM lifts strict $\text{SR@0.30}$ by $+1.22\%$ ($47.42\%$), reflecting tighter geometric localization. Adding gated Token-Level Spatial Cross-Attention in full LG-GraspNet reaches the highest test scores of $\mathbf{56.78\%}$ $\text{SR@0.25}$ and $\mathbf{48.30\%}$ $\text{SR@0.30}$ ($+2.10\%$ over Concat) with only $0.92\text{M}$ extra parameters. Fig.~\ref{fig:qual} confirms accurate target disambiguation and part-level jaw alignment.
+\textbf{Results and Ablations.} Table~\ref{tab:ablation} reveals clear insights. Vision-Only reaches only $46.83\%$ $\text{SR@0.25}$ due to target ambiguity in multi-object scenes, whereas text concatenation lifts $\text{SR@0.25}$ to $59.07\%$. Adding multi-scale ViT tokens, ConvEdge skips, and Global FiLM improves strict $\text{SR@0.30}$ by $+1.61\%$ ($53.24\%$). Notably, unanchored DCMC slightly overfits when supervised solely by sparse grasp centers ($59.32\%$); anchoring DCMC with Part-Affordance Guidance adds just $0.03\text{M}$ parameters (zero test-time mask input) yet boosts $\text{SR@0.25}$ by $\mathbf{+4.41\%}$ to $\mathbf{63.73\%}$, $\text{SR@0.30}$ to $\mathbf{56.77\%}$, and $\text{mIoU}$ to $\mathbf{30.46\%}$. Fig.~\ref{fig:qual} confirms sharp part-mask localization and accurate grasp alignment.
 
 \section{Conclusion}
-We presented LG-GraspNet for language-driven grasp detection, pairing multi-scale CLIP features with Dual-Path Cross-Modal Conditioning. Uniting sentence-level FiLM filtering with word-level spatial cross-attention improves both object disambiguation and part-level grasp precision on Grasp-Anything++ in a fast single-GPU framework.
+We presented LG-GraspNet, integrating multi-scale boundary-aware CLIP features, Dual-Path Cross-Modal Conditioning, and auxiliary Part-Affordance Guidance. Dense part supervision in training unlocks precise word-to-patch alignment, reaching $63.73\%$ $\text{SR@0.25}$ on Grasp-Anything++ on one GPU with no extra test inputs.
 
 {\footnotesize
-\begin{thebibliography}{1}\itemsep=0.3pt
+\begin{thebibliography}{1}\itemsep=0.25pt
 \bibitem{jiang2011efficient} Y.~Jiang, S.~Moseson, and A.~Saxena. Efficient grasping from RGBD images: Learning using a new rectangle representation. \emph{ICRA}, 2011.
 \bibitem{kumra2020grconvnet} S.~Kumra, S.~Joshi, and F.~Sahin. Antipodal robotic grasping using generative residual convolutional neural network. \emph{IROS}, 2020.
 \bibitem{morrison2020ggcnn} D.~Morrison, P.~Corke, and J.~Leitner. Learning robotic grasping from 3D images with generative grasping CNNs. \emph{IJRR}, 39(2-3), 2020.

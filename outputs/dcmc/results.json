@@ -1,0 +1,108 @@
+{
+  "variant": "dcmc",
+  "trainable_params_m": 31.73,
+  "total_params_m": 153.78,
+  "best_epoch": 12,
+  "val_sr25": 60.16,
+  "test_sr25": 59.32,
+  "test_sr30": 52.42,
+  "test_miou": 28.78,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.7552,
+      "val_sr25": 55.36,
+      "val_sr30": 45.57,
+      "val_iou": 25.12,
+      "time_s": 170.6
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.3731,
+      "val_sr25": 53.93,
+      "val_sr30": 47.97,
+      "val_iou": 26.24,
+      "time_s": 169.3
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.1578,
+      "val_sr25": 56.92,
+      "val_sr30": 50.12,
+      "val_iou": 27.69,
+      "time_s": 169.3
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.0234,
+      "val_sr25": 58.28,
+      "val_sr30": 51.78,
+      "val_iou": 28.17,
+      "time_s": 169.2
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.9297,
+      "val_sr25": 58.35,
+      "val_sr30": 51.66,
+      "val_iou": 28.2,
+      "time_s": 169.2
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.8534,
+      "val_sr25": 58.53,
+      "val_sr30": 52.87,
+      "val_iou": 28.57,
+      "time_s": 169.2
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.7939,
+      "val_sr25": 57.03,
+      "val_sr30": 52.03,
+      "val_iou": 27.45,
+      "time_s": 169.3
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.745,
+      "val_sr25": 58.66,
+      "val_sr30": 52.8,
+      "val_iou": 28.44,
+      "time_s": 169.3
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.7036,
+      "val_sr25": 58.82,
+      "val_sr30": 53.02,
+      "val_iou": 28.36,
+      "time_s": 169.2
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.6723,
+      "val_sr25": 59.43,
+      "val_sr30": 53.59,
+      "val_iou": 28.55,
+      "time_s": 169.4
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.6532,
+      "val_sr25": 59.71,
+      "val_sr30": 53.68,
+      "val_iou": 28.59,
+      "time_s": 169.3
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.637,
+      "val_sr25": 60.16,
+      "val_sr30": 53.93,
+      "val_iou": 29.05,
+      "time_s": 169.3
+    }
+  ]
+}
