@@ -1,0 +1,83 @@
+% Compact IEEE/CVPR Two-Column Conference Style (cvpr.sty)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cvpr}[2026/03/01 CVPR Short Paper Style]
+
+\RequirePackage{mathptmx}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{booktabs}
+\RequirePackage{multirow}
+\RequirePackage{xcolor}
+\RequirePackage[pagebackref=false,breaklinks=true,colorlinks=true,citecolor=blue!70!black,urlcolor=blue!70!black,linkcolor=red!60!black]{hyperref}
+
+\providecommand{\etal}{\emph{et~al.}}
+\providecommand{\eg}{\emph{e.g.}}
+\providecommand{\ie}{\emph{i.e.}}
+
+% Standard CVPR letterpaper two-column geometry
+\setlength{\textheight}{9.25in}
+\setlength{\textwidth}{6.95in}
+\setlength{\columnsep}{0.28in}
+\setlength{\topmargin}{-0.28in}
+\setlength{\headheight}{0in}
+\setlength{\headsep}{0in}
+\setlength{\parindent}{0.9pc}
+\setlength{\oddsidemargin}{-0.23in}
+\setlength{\evensidemargin}{-0.23in}
+
+\pagestyle{empty}
+
+\def\@maketitle{%
+  \newpage
+  \null
+  \vspace{-1.2em}
+  \begin{center}%
+    {\Large \bf \@title \par}%
+    \vspace{0.35em}%
+    {\normalsize
+      \lineskip .3em
+      \begin{tabular}[t]{c}%
+        \@author
+      \end{tabular}\par}%
+  \end{center}%
+  \par
+  \vspace{-0.4em}
+}
+
+\renewenvironment{abstract}{%
+  \centerline{\normalsize\bf Abstract}%
+  \vspace{-0.4em}%
+  \begin{quote}\small
+}{%
+  \end{quote}%
+  \vspace{-0.3em}%
+}
+
+% Compact CVPR section spacing for 2-page short paper
+\renewcommand\section{\@startsection {section}{1}{\z@}%
+   {-1.25ex \@plus -0.3ex \@minus -.2ex}%
+   {0.45ex \@plus.1ex}%
+   {\normalsize\bf}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+   {-0.95ex\@plus -0.25ex \@minus -.15ex}%
+   {0.35ex \@plus .1ex}%
+   {\small\bf}}
+
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+\setlength{\textfloatsep}{5pt plus 1.5pt minus 1.5pt}
+\setlength{\floatsep}{4pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{4pt plus 1.5pt minus 1.5pt}
+\setlength{\abovedisplayskip}{3.5pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{3.5pt plus 1pt minus 1pt}
+
+% Compact bibliography spacing
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{%
+  \oldthebibliography{#1}%
+  \setlength{\itemsep}{0.5pt}%
+  \setlength{\parskip}{0pt}%
+}
+
+\endinput

@@ -1,0 +1,42 @@
+{
+  "vision_only": {
+    "variant": "vision_only",
+    "trainable_params_m": 17.31,
+    "total_params_m": 152.76,
+    "best_epoch": 5,
+    "val_sr25": 44.06,
+    "test_sr25": 44.57,
+    "test_sr30": 34.94,
+    "test_miou": 19.87
+  },
+  "baseline": {
+    "variant": "baseline",
+    "trainable_params_m": 17.05,
+    "total_params_m": 152.5,
+    "best_epoch": 3,
+    "val_sr25": 54.15,
+    "test_sr25": 55.63,
+    "test_sr30": 46.2,
+    "test_miou": 26.33
+  },
+  "film_ms": {
+    "variant": "film_ms",
+    "trainable_params_m": 17.25,
+    "total_params_m": 152.69,
+    "best_epoch": 5,
+    "val_sr25": 55.87,
+    "test_sr25": 55.83,
+    "test_sr30": 47.42,
+    "test_miou": 25.67
+  },
+  "full": {
+    "variant": "full",
+    "trainable_params_m": 18.17,
+    "total_params_m": 153.62,
+    "best_epoch": 3,
+    "val_sr25": 55.34,
+    "test_sr25": 56.78,
+    "test_sr30": 48.3,
+    "test_miou": 25.35
+  }
+}

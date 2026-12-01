@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+Jiaqi_Zhou.pdf
+data/
+bin/
+outputs/*.pt
+outputs/*/*.pt
+outputs/*.log
+outputs/*.pid
+paper/page-*.png
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+.DS_Store
